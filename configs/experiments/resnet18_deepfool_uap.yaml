@@ -1,0 +1,10 @@
+extends: common.yaml
+experiment_name: cifar10_resnet18_deepfool_uap
+surrogate: resnet18_10
+attack:
+  name: deepfool_uap
+  params:
+    epsilon: 1.0
+    passes: 5
+    deepfool_steps: 10
+    overshoot: 0.02

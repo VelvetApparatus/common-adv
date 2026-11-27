@@ -2,3 +2,8 @@ data
 .idea
 .vscode
 .env
+weights/
+outputs/
+.venv/
+__pycache__/
+*.py[cod]

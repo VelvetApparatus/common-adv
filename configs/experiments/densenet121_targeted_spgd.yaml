@@ -1,0 +1,10 @@
+extends: common.yaml
+experiment_name: cifar10_densenet121_targeted_spgd_class0
+surrogate: densenet121_10
+attack:
+  name: targeted_spgd
+  params:
+    target_class: 0 # airplane
+    epsilon: 0.03137254901960784 # 8/255
+    step_size: 0.003137254901960784 # 0.1 * epsilon
+    epochs: 5

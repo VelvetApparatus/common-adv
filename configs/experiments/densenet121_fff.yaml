@@ -1,0 +1,11 @@
+extends: common.yaml
+experiment_name: cifar10_densenet121_fff
+surrogate: densenet121_10
+attack:
+  name: fff
+  params:
+    epsilon: 0.03137254901960784 # 8/255, aligned with the primary L-infinity budget
+    iterations: 10000
+    learning_rate: 0.1
+    input_shape: [3, 32, 32]
+    seed: 42

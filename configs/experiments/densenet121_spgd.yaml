@@ -1,0 +1,10 @@
+extends: common.yaml
+experiment_name: cifar10_densenet121_spgd
+surrogate: densenet121_10
+attack:
+  name: spgd
+  params:
+    epsilon: 0.03137254901960784 # 8/255
+    step_size: 0.003137254901960784 # 0.1 * epsilon
+    epochs: 5
+    beta: 9.0

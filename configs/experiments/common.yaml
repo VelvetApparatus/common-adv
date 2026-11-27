@@ -1,0 +1,33 @@
+# Shared CIFAR-10 protocol for baseline experiments.
+seed: 42
+device: auto
+output_root: ./outputs/baselines
+
+dataset:
+  name: cifar10
+  root_dir: ./data/CIFAR10
+  download: true
+  batch_size: 128
+  num_workers: 0
+
+split:
+  enabled: true
+  eval_ratio: 0.1
+  seed: 42
+  shuffle: true
+
+models:
+  resnet18_10:
+    name: resnet18_10
+    pretrained: true
+    weights_path: ./data/weights/pretrained/resnet18.pt
+    normalize_input: true
+  densenet121_10:
+    name: densenet121_10
+    pretrained: true
+    weights_path: ./data/weights/pretrained/densenet121.pt
+    normalize_input: true
+
+evaluation_models:
+  - resnet18_10
+  - densenet121_10
