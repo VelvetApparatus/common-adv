@@ -6,6 +6,8 @@ readme = "README.md"
 requires-python = ">=3.11,<3.14"
 dependencies = [
     "numpy>=1.26,<3",
+    "minio>=7.2,<8",
+    "python-dotenv>=1.0,<2",
     "pyyaml>=6.0,<7",
     "torch>=2.5,<3",
     "torchvision>=0.20,<1",

@@ -15,6 +15,7 @@ from src.config.dataset import DatasetConfig, DatasetSplitConfig
 from src.config.models import ModelConfig
 from src.dataset.api import build_test_loader, build_train_eval_loaders
 from src.models.api import get_model
+from src.storage.minio import ensure_local_checkpoints
 
 
 ATTACKS = {
@@ -174,6 +175,13 @@ def main() -> None:
         )
 
     model_names = list(dict.fromkeys([config["surrogate"], *config["evaluation_models"]]))
+    checkpoint_paths = [
+        Path(config["models"][name]["weights_path"]).expanduser()
+        for name in model_names
+        if config["models"][name].get("pretrained", False)
+        and config["models"][name].get("weights_path")
+    ]
+    ensure_local_checkpoints(checkpoint_paths)
     validate_weights(config, model_names)
 
     set_seed(int(config["seed"]))
