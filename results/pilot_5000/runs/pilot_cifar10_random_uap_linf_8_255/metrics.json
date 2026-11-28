@@ -1,0 +1,34 @@
+{
+  "experiment_name": "pilot_cifar10_random_uap_linf_8_255",
+  "attack": "random_uap",
+  "surrogate": "resnet18_10",
+  "device": "cpu",
+  "training_examples": 0,
+  "test_examples": 10000,
+  "delta_shape": [
+    1,
+    3,
+    32,
+    32
+  ],
+  "delta_linf": 0.0313725508749485,
+  "delta_l2": 1.7388473749160767,
+  "models": {
+    "resnet18_10": {
+      "clean_accuracy": 0.9307,
+      "adversarial_accuracy": 0.8935,
+      "eligible_examples": 9307,
+      "successful_examples": 514,
+      "attack_success_rate": 0.055227248307725366,
+      "fooling_rate": 0.055227248307725366
+    },
+    "densenet121_10": {
+      "clean_accuracy": 0.9406,
+      "adversarial_accuracy": 0.9023,
+      "eligible_examples": 9406,
+      "successful_examples": 509,
+      "attack_success_rate": 0.05411439506697852,
+      "fooling_rate": 0.05411439506697852
+    }
+  }
+}

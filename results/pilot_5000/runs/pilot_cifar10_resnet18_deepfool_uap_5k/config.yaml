@@ -1,0 +1,38 @@
+seed: 42
+device: auto
+output_root: ./outputs/pilot/5000_examples
+dataset:
+  name: cifar10
+  root_dir: ./data/CIFAR10
+  download: true
+  batch_size: 128
+  num_workers: 0
+split:
+  enabled: true
+  eval_ratio: 0.1
+  seed: 42
+  shuffle: true
+  max_train_examples: 5000
+models:
+  resnet18_10:
+    name: resnet18_10
+    pretrained: true
+    weights_path: ./data/weights/pretrained/resnet18.pt
+    normalize_input: true
+  densenet121_10:
+    name: densenet121_10
+    pretrained: true
+    weights_path: ./data/weights/pretrained/densenet121.pt
+    normalize_input: true
+evaluation_models:
+- resnet18_10
+- densenet121_10
+experiment_name: pilot_cifar10_resnet18_deepfool_uap_5k
+surrogate: resnet18_10
+attack:
+  name: deepfool_uap
+  params:
+    epsilon: 1.0
+    passes: 5
+    deepfool_steps: 10
+    overshoot: 0.02

@@ -1,0 +1,5 @@
+extends: ../experiments/resnet18_targeted_spgd.yaml
+experiment_name: pilot_cifar10_resnet18_targeted_spgd_5k
+output_root: ./outputs/pilot/5000_examples
+split:
+  max_train_examples: 5000

@@ -9,8 +9,16 @@ from typing import Any
 
 import torch
 import yaml
+from tqdm.auto import tqdm
 
-from src.adversaries import DeepFoolUAP, FastFeatureFool, SGA, SPGD, TargetedSPGD
+from src.adversaries import (
+    DeepFoolUAP,
+    FastFeatureFool,
+    RandomUAP,
+    SGA,
+    SPGD,
+    TargetedSPGD,
+)
 from src.config.dataset import DatasetConfig, DatasetSplitConfig
 from src.config.models import ModelConfig
 from src.dataset.api import build_test_loader, build_train_eval_loaders
@@ -21,6 +29,7 @@ from src.storage.minio import ensure_local_checkpoints
 ATTACKS = {
     "deepfool_uap": DeepFoolUAP,
     "fff": FastFeatureFool,
+    "random_uap": RandomUAP,
     "sga": SGA,
     "spgd": SPGD,
     "targeted_spgd": TargetedSPGD,
@@ -101,7 +110,9 @@ def evaluate_attack(model, loader, delta, device, target_class=None):
     total = clean_correct = adversarial_correct = eligible = successes = 0
 
     with torch.inference_mode():
-        for images, labels in loader:
+        for images, labels in tqdm(
+            loader, desc="Evaluating attack", unit="batch", leave=False
+        ):
             images = images.to(device)
             labels = labels.to(device)
             clean_predictions = model(images).argmax(dim=1)
@@ -202,7 +213,7 @@ def main() -> None:
         seed=int(config["seed"]),
     )
 
-    if attack_name == "fff":
+    if attack_name in {"fff", "random_uap"}:
         train_loader = None
         train_examples = 0
     else:
@@ -225,7 +236,7 @@ def main() -> None:
     attack = ATTACKS[attack_name](**attack_cfg.get("params", {}))
     print(
         f"Training {attack_name} on {config['surrogate']} "
-        f"with device={device}; data_free={attack_name == 'fff'}",
+        f"with device={device}; data_free={attack_name in {'fff', 'random_uap'}}",
         flush=True,
     )
     delta = attack.fit(

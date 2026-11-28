@@ -1,0 +1,5 @@
+extends: ../experiments/resnet18_fff.yaml
+experiment_name: pilot_cifar10_resnet18_fff_5k
+output_root: ./outputs/pilot/5000_examples
+split:
+  max_train_examples: 5000

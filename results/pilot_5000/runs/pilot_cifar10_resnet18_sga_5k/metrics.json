@@ -1,0 +1,34 @@
+{
+  "experiment_name": "pilot_cifar10_resnet18_sga_5k",
+  "attack": "sga",
+  "surrogate": "resnet18_10",
+  "device": "cuda",
+  "training_examples": 5000,
+  "test_examples": 10000,
+  "delta_shape": [
+    1,
+    3,
+    32,
+    32
+  ],
+  "delta_linf": 0.0313725508749485,
+  "delta_l2": 1.6177988052368164,
+  "models": {
+    "resnet18_10": {
+      "clean_accuracy": 0.9307,
+      "adversarial_accuracy": 0.6502,
+      "eligible_examples": 9307,
+      "successful_examples": 2931,
+      "attack_success_rate": 0.31492425056409157,
+      "fooling_rate": 0.31492425056409157
+    },
+    "densenet121_10": {
+      "clean_accuracy": 0.9406,
+      "adversarial_accuracy": 0.6657,
+      "eligible_examples": 9406,
+      "successful_examples": 2850,
+      "attack_success_rate": 0.30299808632787584,
+      "fooling_rate": 0.30299808632787584
+    }
+  }
+}

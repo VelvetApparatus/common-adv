@@ -5,7 +5,7 @@ import torch
 import torch.nn.functional as F
 from torch import nn
 
-from .base import UniversalAttack, clamp_images, get_images, project_linf
+from .base import UniversalAttack, clamp_images, get_images, iterate_epochs, project_linf
 
 
 class SGA(UniversalAttack):
@@ -56,51 +56,46 @@ class SGA(UniversalAttack):
         # moved to the model device before indexing the image batch.
         generator = torch.Generator(device="cpu").manual_seed(self.seed)
 
-        for _ in range(self.epochs):
-            for batch in loader:
-                images = get_images(batch, device)
-                if delta is None:
-                    delta = torch.zeros_like(images[:1])
-                with torch.no_grad():
-                    clean_labels = model(images).argmax(dim=1)
+        for batch in iterate_epochs(loader, self.epochs, "SGA"):
+            images = get_images(batch, device)
+            if delta is None:
+                delta = torch.zeros_like(images[:1])
+            with torch.no_grad():
+                clean_labels = model(images).argmax(dim=1)
 
-                inner_delta = delta.detach()
-                inner_gradients = []
-                inner_batch_sizes = []
-                for _ in range(self.inner_epochs):
-                    order = torch.randperm(images.shape[0], generator=generator)
-                    for indices in order.split(self.microbatch_size):
-                        indices = indices.to(device)
-                        delta_var = inner_delta.detach().requires_grad_(True)
-                        logits = model(
-                            clamp_images(images[indices] + delta_var)
-                        )
-                        per_example_loss = F.cross_entropy(
-                            logits, clean_labels[indices], reduction="none"
-                        )
-                        loss = per_example_loss.clamp(max=self.beta).mean()
-                        gradient = torch.autograd.grad(loss, delta_var)[0]
-                        inner_gradients.append(gradient.detach())
-                        inner_batch_sizes.append(indices.numel())
-                        # The sign update normalizes coordinate-wise step size;
-                        # it does not prevent an exactly zero gradient. SGA's
-                        # aggregation averages gradients from multiple
-                        # microbatches before taking this sign for the outer step.
-                        inner_delta = project_linf(
-                            inner_delta + self.step_size * gradient.sign(),
-                            self.epsilon,
-                        ).detach()
-
-                if inner_gradients:
-                    gradients = torch.stack(inner_gradients)
-                    weights = gradients.new_tensor(inner_batch_sizes)
-                    aggregated_gradient = (
-                        gradients * weights[:, None, None, None, None]
-                    ).sum(dim=0) / weights.sum()
-                    delta = project_linf(
-                        delta + self.step_size * aggregated_gradient.sign(),
-                        self.epsilon,
+            inner_delta = delta.detach()
+            inner_gradients = []
+            inner_batch_sizes = []
+            for _ in range(self.inner_epochs):
+                order = torch.randperm(images.shape[0], generator=generator)
+                for indices in order.split(self.microbatch_size):
+                    indices = indices.to(device)
+                    delta_var = inner_delta.detach().requires_grad_(True)
+                    logits = model(clamp_images(images[indices] + delta_var))
+                    per_example_loss = F.cross_entropy(
+                        logits, clean_labels[indices], reduction="none"
+                    )
+                    loss = per_example_loss.clamp(max=self.beta).mean()
+                    gradient = torch.autograd.grad(loss, delta_var)[0]
+                    inner_gradients.append(gradient.detach())
+                    inner_batch_sizes.append(indices.numel())
+                    # The sign update normalizes coordinate-wise step size;
+                    # it does not prevent an exactly zero gradient. SGA's
+                    # aggregation averages gradients from multiple microbatches
+                    # before taking this sign for the outer step.
+                    inner_delta = project_linf(
+                        inner_delta + self.step_size * gradient.sign(), self.epsilon
                     ).detach()
+
+            if inner_gradients:
+                gradients = torch.stack(inner_gradients)
+                weights = gradients.new_tensor(inner_batch_sizes)
+                aggregated_gradient = (
+                    gradients * weights[:, None, None, None, None]
+                ).sum(dim=0) / weights.sum()
+                delta = project_linf(
+                    delta + self.step_size * aggregated_gradient.sign(), self.epsilon
+                ).detach()
 
         if delta is None:
             raise ValueError("Cannot fit a UAP on an empty loader")

@@ -3,6 +3,7 @@ from typing import Any
 
 import torch
 from torch import nn
+from tqdm.auto import tqdm
 
 from .base import (
     UniversalAttack,
@@ -104,34 +105,46 @@ class DeepFoolUAP(UniversalAttack):
             raise ValueError("DeepFoolUAP requires a data loader")
         delta = None
 
-        for _ in range(self.passes):
-            for batch in loader:
-                images = get_images(batch, device)
-                if delta is None:
-                    delta = torch.zeros_like(images[:1])
+        try:
+            total_images = len(loader.dataset) * self.passes
+        except AttributeError:
+            total_images = None
 
-                with torch.no_grad():
-                    clean_labels = model(images).argmax(dim=1)
+        with tqdm(
+            total=total_images,
+            desc="DeepFool UAP",
+            unit="image",
+            dynamic_ncols=True,
+        ) as progress:
+            for _ in range(self.passes):
+                for batch in loader:
+                    images = get_images(batch, device)
+                    if delta is None:
+                        delta = torch.zeros_like(images[:1])
 
-                for image, original_label in zip(images, clean_labels):
-                    current_image = image.unsqueeze(0)
-                    adversarial_image = clamp_images(current_image + delta)
                     with torch.no_grad():
-                        already_fooled = (
-                            model(adversarial_image).argmax(dim=1)[0]
-                            != original_label
-                        )
-                    if already_fooled:
-                        continue
+                        clean_labels = model(images).argmax(dim=1)
 
-                    correction = _deepfool_delta(
-                        model,
-                        adversarial_image,
-                        original_label,
-                        self.deepfool_steps,
-                        self.overshoot,
-                    )
-                    delta = project_l2(delta + correction, self.epsilon).detach()
+                    for image, original_label in zip(images, clean_labels):
+                        current_image = image.unsqueeze(0)
+                        adversarial_image = clamp_images(current_image + delta)
+                        with torch.no_grad():
+                            already_fooled = (
+                                model(adversarial_image).argmax(dim=1)[0]
+                                != original_label
+                            )
+                        if not already_fooled:
+                            correction = _deepfool_delta(
+                                model,
+                                adversarial_image,
+                                original_label,
+                                self.deepfool_steps,
+                                self.overshoot,
+                            )
+                            delta = project_l2(
+                                delta + correction, self.epsilon
+                            ).detach()
+                        progress.update(1)
 
         if delta is None:
             raise ValueError("Cannot fit a UAP on an empty loader")

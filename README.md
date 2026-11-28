@@ -99,11 +99,24 @@ bash scripts/run_experiments.sh resnet18_spgd.yaml
 
 Для EDA и запуска ноутбуков установите дополнительные группы: `uv sync --locked --extra eda --extra notebook`.
 
+Для первого пилота предусмотрены пять конфигов в `configs/pilot`: все методы строят δ на ResNet-18 по детерминированной
+подвыборке из 5 000 CIFAR-10 train-изображений, затем каждая δ оценивается на ResNet-18 и DenseNet-121 по официальному
+test-разделу из 10 000 изображений. Например:
+
+```bash
+bash scripts/run_experiments.sh configs/pilot/resnet18_spgd.yaml
+```
+
+После сравнения пилота можно увеличить `split.max_train_examples` или повторить выбранные методы с DenseNet-121 как
+surrogate-моделью.
+
 Результаты каждого запуска сохраняются в `outputs/baselines/<experiment>/<timestamp>/`: `perturbation.pt`, разрешённый
 `config.yaml` и `metrics.json`. В метриках untargeted-методам считается fooling rate среди чистых примеров, которые
 модель классифицировала верно; для `TargetedSPGD` считается targeted ASR на этой же eligible-подвыборке без целевого
 класса. Конфиги используют train-часть CIFAR-10 для data-dependent методов и test-часть только для итоговой оценки.
 `FastFeatureFool` при построении δ не читает CIFAR-10 train.
+Во время построения возмущения в консоли отображаются прогресс и ETA; для DeepFool прогресс считается по изображениям,
+для остальных итерационных методов — по батчам или шагам оптимизации.
 
 
 ## Гипотезы 

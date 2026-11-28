@@ -1,0 +1,34 @@
+{
+  "experiment_name": "pilot_cifar10_resnet18_deepfool_uap_5k",
+  "attack": "deepfool_uap",
+  "surrogate": "resnet18_10",
+  "device": "cuda",
+  "training_examples": 5000,
+  "test_examples": 10000,
+  "delta_shape": [
+    1,
+    3,
+    32,
+    32
+  ],
+  "delta_linf": 0.094597227871418,
+  "delta_l2": 0.9999999403953552,
+  "models": {
+    "resnet18_10": {
+      "clean_accuracy": 0.9307,
+      "adversarial_accuracy": 0.8955,
+      "eligible_examples": 9307,
+      "successful_examples": 480,
+      "attack_success_rate": 0.051574084022778556,
+      "fooling_rate": 0.051574084022778556
+    },
+    "densenet121_10": {
+      "clean_accuracy": 0.9406,
+      "adversarial_accuracy": 0.893,
+      "eligible_examples": 9406,
+      "successful_examples": 585,
+      "attack_success_rate": 0.06219434403572188,
+      "fooling_rate": 0.06219434403572188
+    }
+  }
+}

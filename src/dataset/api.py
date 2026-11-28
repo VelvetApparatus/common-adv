@@ -90,6 +90,17 @@ def build_train_eval_loaders(dataset_cfg, split_cfg):
         train_dataset = full_train_dataset
         eval_dataset = None
 
+    if split_cfg.max_train_examples is not None:
+        if split_cfg.max_train_examples <= 0:
+            raise ValueError("max_train_examples must be positive when set")
+        sample_count = min(split_cfg.max_train_examples, len(train_dataset))
+        if sample_count < len(train_dataset):
+            generator = torch.Generator().manual_seed(split_cfg.seed)
+            indices = torch.randperm(len(train_dataset), generator=generator)[
+                :sample_count
+            ].tolist()
+            train_dataset = Subset(train_dataset, indices)
+
     generator = torch.Generator().manual_seed(dataset_cfg.seed)
     loader_options = {
         "num_workers": dataset_cfg.num_workers,

@@ -1,0 +1,39 @@
+seed: 42
+device: cpu
+output_root: ./outputs/pilot/5000_examples
+dataset:
+  name: cifar10
+  root_dir: ./data/CIFAR10
+  download: true
+  batch_size: 128
+  num_workers: 0
+split:
+  enabled: true
+  eval_ratio: 0.1
+  seed: 42
+  shuffle: true
+models:
+  resnet18_10:
+    name: resnet18_10
+    pretrained: true
+    weights_path: ./data/weights/pretrained/resnet18.pt
+    normalize_input: true
+  densenet121_10:
+    name: densenet121_10
+    pretrained: true
+    weights_path: ./data/weights/pretrained/densenet121.pt
+    normalize_input: true
+evaluation_models:
+- resnet18_10
+- densenet121_10
+experiment_name: pilot_cifar10_random_uap_linf_8_255
+surrogate: resnet18_10
+attack:
+  name: random_uap
+  params:
+    epsilon: 0.03137254901960784
+    input_shape:
+    - 3
+    - 32
+    - 32
+    seed: 42

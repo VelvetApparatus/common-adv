@@ -4,6 +4,7 @@ from typing import Any, final
 
 import torch
 from torch import nn
+from tqdm.auto import tqdm
 
 
 def get_model_device(model: nn.Module) -> torch.device:
@@ -35,6 +36,21 @@ def project_l2(delta: torch.Tensor, epsilon: float) -> torch.Tensor:
 
 def clamp_images(images: torch.Tensor) -> torch.Tensor:
     return (images).clamp(0.0, 1.0)
+
+
+def iterate_epochs(loader: Iterable[Any], epochs: int, description: str):
+    """Iterate over a loader with a single progress bar and ETA for all epochs."""
+    try:
+        total = len(loader) * epochs
+    except TypeError:
+        total = None
+
+    with tqdm(total=total, desc=description, unit="batch", dynamic_ncols=True) as progress:
+        for epoch in range(epochs):
+            progress.set_postfix(epoch=f"{epoch + 1}/{epochs}", refresh=False)
+            for batch in loader:
+                yield batch
+                progress.update()
 
 
 class UniversalAttack(ABC):

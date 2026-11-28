@@ -5,7 +5,7 @@ import torch
 import torch.nn.functional as F
 from torch import nn
 
-from .base import UniversalAttack, clamp_images, get_images, project_linf
+from .base import UniversalAttack, clamp_images, get_images, iterate_epochs, project_linf
 
 
 class TargetedSPGD(UniversalAttack):
@@ -37,27 +37,26 @@ class TargetedSPGD(UniversalAttack):
             raise ValueError("TargetedSPGD requires a data loader")
         delta = None
 
-        for _ in range(self.epochs):
-            for batch in loader:
-                images = get_images(batch, device)
-                if delta is None:
-                    delta = torch.zeros_like(images[:1])
+        for batch in iterate_epochs(loader, self.epochs, "Targeted SPGD"):
+            images = get_images(batch, device)
+            if delta is None:
+                delta = torch.zeros_like(images[:1])
 
-                delta_var = delta.detach().requires_grad_(True)
-                logits = model(clamp_images(images + delta_var))
-                if self.target_class >= logits.shape[1]:
-                    raise ValueError(
-                        f"target_class {self.target_class} outside model output range "
-                        f"[0, {logits.shape[1] - 1}]"
-                    )
-                target_labels = torch.full(
-                    (images.shape[0],), self.target_class, device=device, dtype=torch.long
+            delta_var = delta.detach().requires_grad_(True)
+            logits = model(clamp_images(images + delta_var))
+            if self.target_class >= logits.shape[1]:
+                raise ValueError(
+                    f"target_class {self.target_class} outside model output range "
+                    f"[0, {logits.shape[1] - 1}]"
                 )
-                loss = F.cross_entropy(logits, target_labels)
-                gradient = torch.autograd.grad(loss, delta_var)[0]
-                delta = project_linf(
-                    delta - self.step_size * gradient.sign(), self.epsilon
-                ).detach()
+            target_labels = torch.full(
+                (images.shape[0],), self.target_class, device=device, dtype=torch.long
+            )
+            loss = F.cross_entropy(logits, target_labels)
+            gradient = torch.autograd.grad(loss, delta_var)[0]
+            delta = project_linf(
+                delta - self.step_size * gradient.sign(), self.epsilon
+            ).detach()
 
         if delta is None:
             raise ValueError("Cannot fit a UAP on an empty loader")

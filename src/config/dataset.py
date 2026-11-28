@@ -32,4 +32,8 @@ class DatasetSplitConfig:
     # Useful for fast experiments.
     eval_size: Optional[int] = None
 
+    # Optional cap on training examples used to generate a perturbation.
+    # The sample is selected deterministically from the training split.
+    max_train_examples: Optional[int] = None
+
 

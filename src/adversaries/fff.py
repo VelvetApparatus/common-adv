@@ -5,6 +5,7 @@ from typing import Any
 
 import torch
 from torch import nn
+from tqdm.auto import trange
 
 from .base import UniversalAttack, project_linf
 
@@ -82,7 +83,12 @@ class FastFeatureFool(UniversalAttack):
         optimizer = torch.optim.Adam([perturbation], lr=self.learning_rate)
 
         try:
-            for _ in range(self.iterations):
+            for _ in trange(
+                self.iterations,
+                desc="FastFeatureFool",
+                unit="step",
+                dynamic_ncols=True,
+            ):
                 activations.clear()
                 optimizer.zero_grad(set_to_none=True)
                 model(perturbation)
