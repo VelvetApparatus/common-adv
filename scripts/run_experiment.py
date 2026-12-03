@@ -18,6 +18,7 @@ from src.adversaries import (
     SGA,
     SPGD,
     TargetedSPGD,
+    save_uap,
 )
 from src.config.dataset import DatasetConfig, DatasetSplitConfig
 from src.config.models import ModelConfig
@@ -271,7 +272,7 @@ def main() -> None:
     run_id = datetime.now().strftime("%Y%m%dT%H%M%S_%f")
     output_dir = output_root / config["experiment_name"] / run_id
     output_dir.mkdir(parents=True, exist_ok=False)
-    torch.save(delta.detach().cpu(), output_dir / "perturbation.pt")
+    save_uap(delta, output_dir / "perturbation.pt")
     with (output_dir / "config.yaml").open("w", encoding="utf-8") as stream:
         yaml.safe_dump(config, stream, sort_keys=False, allow_unicode=True)
     with (output_dir / "metrics.json").open("w", encoding="utf-8") as stream:
