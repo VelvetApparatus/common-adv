@@ -256,7 +256,7 @@ def main() -> None:
         "test_examples": len(test_dataset),
         "delta_shape": list(delta.shape),
         "delta_linf": float(delta.detach().abs().max().item()),
-        "delta_l2": float(torch.linalg.vector_norm(delta.detach()).item()),
+        "delta_l2": float(torch.linalg.vector_norm(delta.detach(), ord=2).item()),
         "models": {
             name: evaluate_attack(
                 models[name], test_loader, delta, device, target_class=target_class
