@@ -109,6 +109,7 @@ def validate_weights(config: dict[str, Any], model_names: list[str]) -> None:
 def evaluate_attack(model, loader, delta, device, target_class=None):
     model.eval()
     total = clean_correct = adversarial_correct = eligible = successes = 0
+    prediction_changes = 0
 
     with torch.inference_mode():
         for images, labels in tqdm(
@@ -123,6 +124,7 @@ def evaluate_attack(model, loader, delta, device, target_class=None):
             clean_mask = clean_predictions.eq(labels)
 
             total += labels.numel()
+            prediction_changes += int(adversarial_predictions.ne(clean_predictions).sum().item())
             clean_correct += int(clean_mask.sum().item())
             adversarial_correct += int(adversarial_predictions.eq(labels).sum().item())
 
@@ -145,10 +147,9 @@ def evaluate_attack(model, loader, delta, device, target_class=None):
         "eligible_examples": eligible,
         "successful_examples": successes,
         "attack_success_rate": successes / eligible if eligible else None,
+        "fooling_rate": prediction_changes / total,
     }
-    if target_class is None:
-        result["fooling_rate"] = result["attack_success_rate"]
-    else:
+    if target_class is not None:
         result["target_class"] = target_class
         result["targeted_asr"] = result["attack_success_rate"]
     return result

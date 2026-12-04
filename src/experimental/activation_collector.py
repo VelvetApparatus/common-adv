@@ -263,6 +263,64 @@ def state_dict_sha256(model: nn.Module) -> str:
     return digest.hexdigest()
 
 
+def iter_activation_batches(
+    model: nn.Module,
+    loader,
+    perturbation: torch.Tensor,
+    *,
+    expected_labels: np.ndarray | torch.Tensor,
+):
+    """Yield ordered batches of labels and clean/perturbed CPU activations.
+
+    Images must be raw [N,C,H,W] tensors in [0,1]; the single [1,C,H,W]
+    perturbation is added before clamping to [0,1]. Each result contains
+    ``(offset, labels_cpu_long, clean_activations, perturbed_activations)``.
+    Only batch-sized activations are retained. Exhaust the iterator to verify
+    the final example count and unchanged model state; close it if stopping
+    early to remove hooks. The model is left in eval mode.
+    """
+    expected = torch.as_tensor(expected_labels, device="cpu")
+    if expected.ndim != 1:
+        raise ValueError("expected_labels must have shape [N]")
+    device = next(model.parameters()).device
+    delta = torch.as_tensor(perturbation, dtype=torch.float32, device=device).detach()
+    if delta.ndim != 4 or delta.shape[0] != 1:
+        raise ValueError("Expected perturbation shape [1,C,H,W]")
+    if not torch.isfinite(delta).all():
+        raise FloatingPointError("Perturbation contains NaN or Inf")
+
+    model_hash_before = state_dict_sha256(model)
+    model.eval()
+    offset = 0
+    with ResNet18ActivationCollector(model) as collector:
+        for images, labels in loader:
+            if images.ndim != 4 or images.shape[1:] != delta.shape[1:]:
+                raise ValueError("Images must have shape [N,C,H,W] matching perturbation")
+            if labels.ndim != 1 or labels.shape[0] != images.shape[0]:
+                raise ValueError("labels must have shape [N] matching images")
+            end = offset + images.shape[0]
+            if end > len(expected):
+                raise ValueError("Loader yielded more examples than expected_labels")
+            labels_cpu = labels.detach().to(device="cpu", dtype=torch.long)
+            if not torch.equal(labels_cpu, expected[offset:end]):
+                raise ValueError(f"Label mismatch for dataset indices {offset}:{end}")
+
+            images = images.detach().to(device=device, dtype=torch.float32)
+            if not torch.isfinite(images).all():
+                raise FloatingPointError("Raw images contain NaN or Inf")
+            if ((images < 0.0) | (images > 1.0)).any():
+                raise ValueError("Raw images must be in [0,1]")
+            clean_activations = collector(images)
+            perturbed_activations = collector((images + delta).clamp(0.0, 1.0))
+            yield offset, labels_cpu, clean_activations, perturbed_activations
+            offset = end
+
+    if offset != len(expected):
+        raise ValueError(f"Expected {len(expected)} examples, received {offset}")
+    if state_dict_sha256(model) != model_hash_before:
+        raise RuntimeError("Model state changed during activation collection")
+
+
 def _write_csv(path: Path, rows: list[dict[str, Any]]) -> None:
     if not rows:
         raise ValueError(f"Cannot write empty CSV: {path}")
