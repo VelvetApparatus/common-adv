@@ -1,0 +1,12 @@
+extends: common.yaml
+experiment_name: sga_5k
+train_size: 5000
+surrogate: resnet18_10
+attack:
+  name: sga
+  params:
+    inner_epochs: 4
+    microbatch_size: 10
+    inner_step_size: 0.003137254901960784
+    sampling: independent
+    seed: 42

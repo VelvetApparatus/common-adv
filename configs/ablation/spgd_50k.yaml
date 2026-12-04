@@ -1,0 +1,8 @@
+extends: common.yaml
+experiment_name: spgd_50k
+train_size: 50000
+surrogate: resnet18_10
+attack:
+  name: spgd
+  params:
+    epochs: 1

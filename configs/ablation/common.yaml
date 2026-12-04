@@ -1,0 +1,22 @@
+extends: ../experiments/common.yaml
+output_root: ./outputs/uap_ablation
+device: cuda
+dataset:
+  augment: false
+  download: false
+  batch_size: 250
+ablation:
+  fixed_gradient_images: 1000000
+  max_gradient_images: 4000000
+  eval_every_gradient_images: 100000
+  train_monitor_images: 1000
+  validation_per_class: 500
+  initialization: zero
+  schedule: constant
+  checkpoint_selection_50k: final_budget_only
+  test_is_independent_holdout: false
+attack:
+  params:
+    epsilon: 0.03137254901960784
+    step_size: 0.003137254901960784
+    beta: 9.0

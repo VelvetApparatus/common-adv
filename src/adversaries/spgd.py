@@ -31,6 +31,21 @@ class SPGD(UniversalAttack):
         self.epochs = int(epochs)
         self.beta = float(beta)
 
+    def step(self, model, images, delta, *, generator=None):
+        """One resumable projected-gradient update using clean pseudo-labels."""
+        with torch.no_grad():
+            clean_labels = model(images).argmax(dim=1)
+        delta_var = delta.detach().requires_grad_(True)
+        logits = model(clamp_images(images + delta_var))
+        loss = F.cross_entropy(logits, clean_labels, reduction="none").clamp(max=self.beta).mean()
+        gradient = torch.autograd.grad(loss, delta_var)[0]
+        updated = project_linf(delta + self.step_size * gradient.sign(), self.epsilon).detach()
+        return updated, {
+            "outer_updates": 1, "inner_updates": 0, "backward_passes": 1,
+            "gradient_images": len(images), "loss": float(loss.detach().item()),
+            "gradient_l2": float(gradient.norm().item()),
+        }
+
     def _fit(
         self,
         model: nn.Module,
@@ -46,17 +61,7 @@ class SPGD(UniversalAttack):
             if delta is None:
                 delta = torch.zeros_like(images[:1])
 
-            with torch.no_grad():
-                clean_labels = model(images).argmax(dim=1)
-
-            delta_var = delta.detach().requires_grad_(True)
-            logits = model(clamp_images(images + delta_var))
-            per_example_loss = F.cross_entropy(logits, clean_labels, reduction="none")
-            loss = per_example_loss.clamp(max=self.beta).mean()
-            gradient = torch.autograd.grad(loss, delta_var)[0]
-            delta = project_linf(
-                delta + self.step_size * gradient.sign(), self.epsilon
-            ).detach()
+            delta, _ = self.step(model, images, delta)
 
         if delta is None:
             raise ValueError("Cannot fit a UAP on an empty loader")

@@ -1,5 +1,6 @@
 """Universal adversarial perturbation baselines."""
 
+from .common import load_uap, save_uap
 from .deepfool_uap import DeepFoolUAP
 from .fff import FastFeatureFool
 from .random_uap import RandomUAP
@@ -14,4 +15,6 @@ __all__ = [
     "SPGD",
     "SGA",
     "TargetedSPGD",
+    "load_uap",
+    "save_uap",
 ]
