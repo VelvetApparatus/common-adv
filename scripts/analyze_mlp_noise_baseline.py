@@ -24,7 +24,7 @@ from src.experimental.mlp_noise_baseline import (
 )
 
 ROOT = Path(__file__).resolve().parents[1]
-DEFAULT_ROOT = ROOT / "outputs/mlp_noise_baseline"
+DEFAULT_ROOT = ROOT / "outputs/mlp_noise_baseline_random_sign"
 CLASS_NAMES = ("airplane", "automobile", "bird", "cat", "deer", "dog", "frog", "horse", "ship", "truck")
 
 
@@ -64,6 +64,19 @@ def verify_results(root, verify_manifest=False):
     root = Path(root)
     config = json.loads((root / "config.json").read_text())
     protocol_hash = sha256(root / "config.json")
+    training_hash = config.get("training_protocol_hash", protocol_hash)
+    if "training_protocol_hash" in config:
+        if sha256(root / "training_config.json") != training_hash:
+            raise ValueError("Original training protocol checksum mismatch")
+        original = json.loads((root / "training_config.json").read_text())
+        for key in original:
+            if key not in ("noise_mask", "source_sha256") and config[key] != original[key]:
+                raise ValueError(f"Training/test protocol changed: {key}")
+        manifest = json.loads((root / "training_manifest.json").read_text())
+        for name, metadata in manifest["files"].items():
+            if name.startswith(("checkpoints/", "runs/", "indices/")):
+                if sha256(root / name) != metadata["sha256"]:
+                    raise ValueError(f"Reused training file changed: {name}")
     if len(config["runs"]) != 45:
         raise ValueError("Expected 45 independent model trainings")
     if verify_manifest:
@@ -73,7 +86,8 @@ def verify_results(root, verify_manifest=False):
             if not path.is_file() or path.stat().st_size != metadata["bytes"] or sha256(path) != metadata["sha256"]:
                 raise ValueError(f"Integrity failure: {name}")
     for name in ("training_complete.json", "evaluation_complete.json"):
-        if json.loads((root / name).read_text())["protocol_hash"] != protocol_hash:
+        expected_hash = training_hash if name == "training_complete.json" else protocol_hash
+        if json.loads((root / name).read_text())["protocol_hash"] != expected_hash:
             raise ValueError(f"Protocol mismatch in {name}")
     labels = np.load(root / "indices/train_targets.npy")
     if len(labels) != 50000:
@@ -87,6 +101,14 @@ def verify_results(root, verify_manifest=False):
             raise ValueError("Invalid noise mask")
         if not np.isclose(float(mask.abs().max()), 8 / 255, rtol=0, atol=1e-8):
             raise ValueError("Noise mask norm mismatch")
+        if config["noise_mask"] == "epsilon * sign(randn)":
+            if not torch.all(mask.abs() == torch.tensor(8 / 255)):
+                raise ValueError("Random Sign coordinates must all have magnitude epsilon")
+            if not np.isclose(float(mask.double().norm()), (8 / 255) * np.sqrt(3072)):
+                raise ValueError("Random Sign L2 norm mismatch")
+            from src.experimental.mlp_noise_baseline import generate_noise_mask
+            expected = generate_noise_mask(8 / 255, torch.Generator().manual_seed(seed))
+            torch.testing.assert_close(mask, expected, rtol=0, atol=0)
         masks.append(mask)
     if len({mask.numpy().tobytes() for mask in masks}) != 5:
         raise ValueError("Duplicate noise masks")
@@ -97,7 +119,7 @@ def verify_results(root, verify_manifest=False):
         history_path = root / "runs" / name / "history.csv"
         history = pd.read_csv(history_path)
         state = torch.load(checkpoint, weights_only=True, map_location="cpu")
-        if (metadata["protocol_hash"] != protocol_hash or state["protocol_hash"] != protocol_hash
+        if (metadata["protocol_hash"] != training_hash or state["protocol_hash"] != training_hash
                 or metadata["run"] != run or state["run"] != run):
             raise ValueError(f"Run provenance mismatch: {name}")
         if sha256(checkpoint) != metadata["checkpoint_sha256"] or sha256(history_path) != metadata["history_sha256"]:
@@ -302,7 +324,8 @@ def report(root, summary, table, classes):
               "table{border-collapse:collapse;width:100%;font-size:14px}td,th{padding:9px;border-bottom:1px solid #d5dce3;text-align:left}"
               "img{max-width:100%}h1,h2{line-height:1.2}small{color:#456}</style><body>",
               "<h1>MLP & Random Noise Mask Baseline</h1>",
-              "<p>CIFAR-10 · 45 уникальных обучений · 30 эпох · 5 model seed × 5 фиксированных noise_mask · ε = 8/255.</p>",
+              f"<p>CIFAR-10 · 45 сохранённых обучений · 30 эпох · 5 model seed × 5 фиксированных noise_mask · ε = 8/255. "
+              f"Маски: {html.escape(json.loads((root / 'config.json').read_text())['noise_mask'])}.</p>",
               "<p>Все метрики — проценты; ± — выборочное SD (ddof=1). Для LR/MLP сначала усредняются маски "
               "внутри seed модели, затем считается SD по пяти моделям. Для одного ResNet-18 — SD по маскам; "
               "его Clean ACC — единичная оценка без ±, а не среднее независимых запусков. "

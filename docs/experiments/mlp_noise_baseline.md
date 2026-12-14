@@ -2,7 +2,7 @@
 
 ## Protocol
 
-This experiment does not optimize perturbations. Its fixed Gaussian `noise_mask`
+This experiment does not optimize perturbations. Its fixed Random Sign `noise_mask`
 tensors are shared by every classifier and every image. Images are clipped in
 raw [0, 1] pixel space **before** the existing classifier normalization wrapper.
 
@@ -15,8 +15,10 @@ raw [0, 1] pixel space **before** the existing classifier normalization wrapper.
   class-stratified nested prefixes. All models share the same validation IDs.
 - Best checkpoint: highest validation accuracy; earliest exact tie. No test
   evaluation, test-based early stopping or test-based parameter selection.
-- Mask seeds 1042–1046; Gaussian divided by its maximum absolute coordinate,
-  then scaled to epsilon=8/255. Masks are generated on CPU and saved as tensors.
+- Mask seeds 1042–1046; `epsilon * torch.randn(1, 3, 32, 32,
+  generator=generator).sign()`, epsilon=8/255. Masks are generated on CPU and
+  saved as tensors. Every coordinate has magnitude epsilon: L∞=8/255 and
+  L2=(8/255)√3072 ≈ 1.738843 (before image clipping).
 - Augmentations: per-image random crop (32, zero padding 4), horizontal flip
   p=0.5, independent per-image Gaussian sigma=0.02 and clipping; `all` applies
   crop → flip → Gaussian. Augmentation RNG is separate from minibatch ordering.
@@ -34,10 +36,9 @@ An existing ResNet-18 is loaded through the project model API without retraining
 From the repository root with this project's Python environment:
 
 ```bash
-python -m unittest tests.test_mlp_noise_baseline -v
-python -m scripts.run_mlp_noise_baseline smoke --device cuda --hourly-rate 0.50
-python -m scripts.run_mlp_noise_baseline train --device cuda
-python -m scripts.run_mlp_noise_baseline evaluate --device cuda
+python -m scripts.run_mlp_noise_baseline evaluate --device cpu \
+  --reuse-training-root outputs/mlp_noise_baseline \
+  --output-root outputs/mlp_noise_baseline_random_sign
 python -m scripts.analyze_mlp_noise_baseline
 python -m scripts.analyze_mlp_noise_baseline --verify-only
 ```
@@ -46,10 +47,13 @@ Defaults use the existing `data/CIFAR10` and
 `data/weights/pretrained/resnet18.pt`; downloads are off. Override with
 `--data-root`, `--resnet-weights`, `--output-root`. Use a separate output root
 when changing code/protocol. A source/config mismatch aborts instead of silently
-mixing results. Completed training runs are skipped only after checking hashes;
-an interrupted training run restarts reproducibly from its initial seed.
+mixing results. `--reuse-training-root` is accepted only with `evaluate`: it
+verifies the original manifest and copies the original checkpoints, histories
+and split IDs byte-for-byte, keeping their original training protocol hashes.
+The new evaluation has its own config hash linked to the preserved training
+config and manifest. No training or smoke action is needed for this rerun.
 
-The smoke trains one full-size epoch for LR and each MLP augmentation recipe,
+For the original training series, the smoke trained one full-size epoch for LR and each MLP augmentation recipe,
 reloads the checkpoints and evaluates all five masks on 100 **validation**
 examples. It never loads official test. Its weighted timing estimate covers
 the 45 × 30-epoch series but excludes setup, transfer and final inference.
@@ -78,7 +82,7 @@ GPU memory requirement is comfortably below 16 GB for these architectures.
 
 ## Analysis without retraining
 
-Open [the analysis notebook](../../src/experimental/mlp_noise_baseline.ipynb), or
+Open [the analysis notebook](../../public/baseline/mlp_noise_baseline.ipynb), or
 rerun `scripts.analyze_mlp_noise_baseline`. Analysis reads saved predictions and
 checkpoints; it never trains or runs classifier inference. Local CIFAR10 test
 images are only read to illustrate examples. There are six compact figures:
@@ -92,13 +96,14 @@ condition: clean-correct then wrong under a mask, already wrong on clean, and
 correct on clean and under all five masks. The first failing mask is shown for
 the first category; the other categories show mask 1042. Selection IDs are saved.
 
-Outputs under `outputs/mlp_noise_baseline/`:
+Current Random Sign outputs under `outputs/mlp_noise_baseline_random_sign/`:
 
 - `checkpoints/`, `runs/`, `noise_masks/`, `indices/`, `predictions/`;
 - `training_history.csv`, `baseline_summary.csv`, `learning_curve.csv`,
   `augmentation_summary.csv`, `classwise_metrics.csv`, `classwise_summary.csv`;
 - `evaluation_combinations.csv`, `variability_summary.csv`, `comparison_table.csv`;
 - `config.json`, environment snapshots, `manifest.json`, `integrity_checks.json`;
+- `training_config.json`, `training_manifest.json` (unchanged training provenance);
 - `report.html`, `report_answers.json`, `figures/`, `confusion_matrices.npz`.
 
 The manifest records relative paths, byte counts and SHA256. Verification checks
@@ -133,6 +138,40 @@ See [package versions](../../outputs/mlp_noise_baseline/packages.json),
 [training environment](../../outputs/mlp_noise_baseline/environment_train.json),
 [download verification](../../outputs/mlp_noise_baseline/download_verification.json),
 and [RunPod execution metadata](../../outputs/mlp_noise_baseline/runpod_execution.json).
-The [analysis notebook](../../src/experimental/mlp_noise_baseline.ipynb) was
-also executed locally (seven code cells, no errors), rebuilding the report
+The analysis notebook was
+also executed locally, rebuilding the report
 without classifier training or inference. Persistent RunPod disks were retained.
+
+## Random Sign reevaluation: 2026-12-15
+
+Only the evaluation mask distribution changed. Gaussian augmentation during
+training (sigma=0.02), all 45 trained LR/MLP models, the existing ResNet-18,
+split IDs, and the complete 10,000-image official test remain unchanged.
+The five masks are shared across all 46 checkpoints: 230 model-mask evaluations.
+Metrics, their existing SD aggregation, tables and the same six figures are
+rebuilt; there are no new training runs, experiment configurations or plots.
+
+Original Gaussian results remain untouched under
+[`outputs/mlp_noise_baseline/`](../../outputs/mlp_noise_baseline/).
+The pre-change public notebook, documentation and source files are separately
+preserved under
+[`outputs/mlp_noise_baseline_gaussian_snapshot/`](../../outputs/mlp_noise_baseline_gaussian_snapshot/).
+Their old Gaussian masks had L2≈0.448–0.499 even though their L∞ was also 8/255;
+Random Sign saturates every coordinate, so this is not an equal-L2 comparison.
+After clipping at pixel boundaries, the effective perturbation can be smaller.
+
+Reevaluation uses local CPU float32 with deterministic algorithms; see
+[evaluation environment](../../outputs/mlp_noise_baseline_random_sign/environment_evaluate.json).
+Clean predictions are recomputed as part of paired FR/ASR evaluation; the
+comparison against the original predictions is recorded alongside the results.
+Only `mlp_100_flip_seed45` differs on one clean test prediction; all baseline
+LR/MLP and ResNet-18 clean predictions match the original run exactly. This
+single numerical difference is retained rather than replacing recomputed
+predictions with the old ones. See
+[reevaluation checks](../../outputs/mlp_noise_baseline_random_sign/reevaluation_checks.json).
+This does not claim bitwise portability between the original CUDA/PyTorch 2.8
+execution and the current CPU/PyTorch environment.
+
+Updated results: [comparison table](../../outputs/mlp_noise_baseline_random_sign/comparison_table.csv),
+[report](../../outputs/mlp_noise_baseline_random_sign/report.html),
+[mask norms](../../outputs/mlp_noise_baseline_random_sign/noise_masks/norms.csv).
