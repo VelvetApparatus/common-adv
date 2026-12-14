@@ -1,0 +1,18 @@
+extends: ../losses/sga_ce_5k.yaml
+output_root: ./outputs/uap_gradient_imbalance_mitigation
+ablation:
+  train_monitor_images: 5000
+  track_image_counts: true
+attack:
+  params:
+    gradient_normalization_gamma: 0.0
+    eps_grad: 1.0e-12
+    gradient_noise:
+      enabled: false
+      sigma: 0.0
+      distribution: gaussian
+      seed: 43
+hard_mining:
+  enabled: false
+  failed_ratio: 0.75
+  refresh_every_outer: 20

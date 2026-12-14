@@ -1,0 +1,5 @@
+extends: common.yaml
+experiment_name: grad_norm_05
+attack:
+  params:
+    gradient_normalization_gamma: 0.5
